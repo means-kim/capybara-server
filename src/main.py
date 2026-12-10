@@ -26,7 +26,7 @@ def image(name: str):
     if os.path.exists(f"images/{name}.jpg"):
         return FileResponse(f"images/{name}.jpg")
     else:
-        return HTTPException(status_code=404, detail="그런 이미지 없습니다.")
+        raise HTTPException(status_code=404, detail="그런 이미지 없습니다.")
 
 @app.get("/tables/attendance_reward")
 def attendance_reward():
