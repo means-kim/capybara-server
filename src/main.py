@@ -1,5 +1,7 @@
 # FastAPI는 파이썬에서 API 서버를 빠르게 만들어 주는 프레임워크
-from fastapi import FastAPI
+import os
+
+from fastapi import FastAPI, HTTPException
 from starlette.responses import FileResponse
 
 # 서버 하나를 대표하는 앱 객체
@@ -17,3 +19,15 @@ def hello():
 @app.get("/image/ditto")
 def ditto():
     return FileResponse("images/ditto.jpg")
+
+@app.get("/image/{name}")
+def image(name: str):
+    """이미지를 제공합니다."""
+    if os.path.exists(f"images/{name}.jpg"):
+        return FileResponse(f"images/{name}.jpg")
+    else:
+        return HTTPException(status_code=404, detail="그런 이미지 없습니다.")
+
+@app.get("/tables/attendance_reward")
+def attendance_reward():
+    return FileResponse("tables/AttendanceRewardTable.csv", media_type="text/csv")
