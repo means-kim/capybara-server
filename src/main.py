@@ -1,4 +1,5 @@
 # FastAPI는 파이썬에서 API 서버를 빠르게 만들어 주는 프레임워크
+import csv
 import os
 
 from fastapi import FastAPI, HTTPException
@@ -30,22 +31,31 @@ def image(name: str):
 
 @app.get("/tables/attendance_reward")
 def attendance_reward():
-    return FileResponse("tables/AttendanceRewardTable.csv", media_type="text/csv")
+    rewards = []
+    with open("tables/AttendanceRewardTable.csv") as file:
+        for row in csv.DictReader(file):
+            rewards.append({
+                "day": int(row["day"]),
+                "type": row["type"],
+                "amount": int(row["amount"]),
+            })
+
+    return {"rewards": rewards}
 
 @app.get("/calculate/add")
 def add(number1: int, number2: int, number3: int = 0):
-    return {f"result: {number1 + number2 + number3}" }
+    return {"result": number1 + number2 + number3 }
 
 @app.get("/calculate/sub")
 def sub(number1: int, number2: int):
-    return {f"result: {number1 - number2}" }
+    return {"result": number1 - number2 }
 
 @app.get("/calculate/mul")
 def mul(number1: int, number2: int):
-    return {f"result: {number1 * number2}" }
+    return {"result": number1 * number2 }
 
 @app.get("/calculate/div")
 def div(number1: int, number2: int):
     if number2 == 0:
         raise HTTPException(status_code=400, detail="0으로 나눌 수 없습니다.")
-    return {f"result: {number1 / number2}" }
+    return {"result": number1 / number2 }
