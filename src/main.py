@@ -2,6 +2,7 @@
 import csv
 import os
 
+import app
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from starlette.responses import FileResponse
@@ -9,8 +10,32 @@ from starlette.responses import FileResponse
 # 계정들: {이메일: 비밀번호}
 accounts = {}
 
+# 데이터
+currencies = {}
+upgrades = {}
+
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
+
+@app.get("/player/currency")
+def get_currency():
+    return currencies
+
+@app.post("/player/currency")
+def save_currency(currency_data: dict):
+    currencies.clear()
+    currencies.update(currency_data)
+    return currencies
+
+@app.get("/player/upgrade")
+def get_upgrade():
+    return upgrades
+
+@app.post("/player/upgrade")
+def save_upgrade(currency_data: dict):
+    upgrades.clear()
+    upgrades.update(currency_data)
+    return upgrades
 
 # @app.get("/")
 # def root():
@@ -47,6 +72,15 @@ def register(body: AcocountRequest):
 
     accounts[body.email] = body.password
     return {"result": True}
+
+
+@app.post("/auth/login")
+def login(body: AcocountRequest):
+    # 없거나 틀린 계정은 401로 반환한다.
+    if accounts.get(body.email) != body.password:
+        raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다.")
+
+    return {"email": body.email}
 
 @app.get("/tables/attendance_reward")
 def attendance_reward():
