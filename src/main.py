@@ -10,32 +10,21 @@ from starlette.responses import FileResponse
 # 계정들: {이메일: 비밀번호}
 accounts = {}
 
-# 데이터
-currencies = {}
-upgrades = {}
+# 플레이어 데이터
+player = {}
 
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
 
-@app.get("/player/currency")
+@app.get("/player")
 def get_currency():
-    return currencies
+    return player
 
-@app.post("/player/currency")
+@app.post("/player")
 def save_currency(currency_data: dict):
-    currencies.clear()
-    currencies.update(currency_data)
-    return currencies
-
-@app.get("/player/upgrade")
-def get_upgrade():
-    return upgrades
-
-@app.post("/player/upgrade")
-def save_upgrade(currency_data: dict):
-    upgrades.clear()
-    upgrades.update(currency_data)
-    return upgrades
+    player.clear()
+    player.update(currency_data)
+    return player
 
 # @app.get("/")
 # def root():
