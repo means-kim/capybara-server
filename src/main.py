@@ -7,10 +7,11 @@ import app
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer
 from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from starlette.responses import FileResponse
+from supabase_auth.errors import AuthApiError
 
-# 계정들: {이메일: 비밀번호}
-accounts = {}
+tokens = {}
 
 # 플레이어 데이터
 players = {
@@ -22,11 +23,28 @@ players = {
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
 
-# 토근(=열쇠) -> (로그인 성공하면) 계정이 누구인지 신분을 증명할 수 있는 서버가 발급 해주는 문자열
-tokens = {}
-
 # HTTP(S) Request에서 헤더에 있는 "Bearer"를 의미
 bearer_scheme = HTTPBearer()
+
+# .env 파일 읽어오기
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env")
+    supabase_url: str
+    supabase_publishable_key: str
+
+settings = Settings()
+print(settings.supabase_url)
+print(settings.supabase_publishable_key)
+
+from supabase import create_client
+
+# 수파베이스 연결
+def make_supabase_client():
+    return create_client(
+        settings.supabase_url,
+        settings.supabase_publishable_key
+    )
+
 
 # Bearer 토큰을 비교해서 누가(이메일) 보낸 요청인지 알야내는 함수
 def get_current_user(credentials=Depends(bearer_scheme)):
@@ -82,30 +100,38 @@ class AcocountRequest(BaseModel):
 # GET /auth/register?email=capy@dev.com&password=1234qwer!
 @app.post("/auth/register")
 def register(body: AcocountRequest):
-    # 중복된 계정이면 에러코드 400과 이유를 반환한다.
-    if body.email in accounts:
-        raise HTTPException(status_code=400, detail="이미 가입한 이메일입니다.")
+    # 수파베이스 연결
+    client = make_supabase_client()
 
-    accounts[body.email] = body.password
+    try:
+        result = client.auth.sign_up({
+            "email": body.email,
+            "password": body.password,
+        })
+    except AuthApiError as error:
+        # 중복된 계정이면 에러코드 400과 이유를 반환한다.
+        if error.code == "user_already_exists":
+            raise HTTPException(status_code=400, detail="이미 가입한 이메일입니다.")
+        raise
 
-    # 시크릿 모듈을 이용해서 어려운 16글자 토큰을 만든다.
-    token = secrets.token_hex(16)
-    tokens[token] = body.email # 누구의 것인지 저장
-
-    return {"email": body.email, "access_token": token}
+    return {"email": body.email, "access_token": result.session.access_token}
 
 
 @app.post("/auth/login")
 def login(body: AcocountRequest):
-    # 없거나 틀린 계정은 401로 반환한다.
-    if accounts.get(body.email) != body.password:
+    # 수파베이스 연결
+    client = make_supabase_client()
+
+    try:
+        result = client.auth.sign_in_with_password({
+            "email": body.email,
+            "password": body.password,
+        })
+    except AuthApiError as error:
+        # 없거나 틀린 계정은 401로 반환한다.
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다.")
 
-    # 시크릿 모듈을 이용해서 어려운 16글자 토큰을 만든다.
-    token = secrets.token_hex(16)
-    tokens[token] = body.email # 누구의 것인지 저장
-
-    return {"email": body.email, "access_token": token}
+    return {"email": body.email, "access_token": result.session.access_token}
 
 @app.get("/tables/attendance_reward")
 def attendance_reward():
