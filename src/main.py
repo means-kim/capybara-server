@@ -1,9 +1,11 @@
 # FastAPI는 파이썬에서 API 서버를 빠르게 만들어 주는 프레임워크
 import csv
 import os
+import secrets
 
 import app
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import HTTPBearer
 from pydantic import BaseModel
 from starlette.responses import FileResponse
 
@@ -11,20 +13,45 @@ from starlette.responses import FileResponse
 accounts = {}
 
 # 플레이어 데이터
-player = {}
+players = {
+    '윤민': {},
+    '혜원': {},
+    '민석': {}
+}
 
 # 서버 하나를 대표하는 앱 객체
 app = FastAPI()
 
+# 토근(=열쇠) -> (로그인 성공하면) 계정이 누구인지 신분을 증명할 수 있는 서버가 발급 해주는 문자열
+tokens = {}
+
+# HTTP(S) Request에서 헤더에 있는 "Bearer"를 의미
+bearer_scheme = HTTPBearer()
+
+# Bearer 토큰을 비교해서 누가(이메일) 보낸 요청인지 알야내는 함수
+def get_current_user(credentials=Depends(bearer_scheme)):
+    # 요청 헤더에 토큰이 없거나.. 우리가 준 토큰이 아니라면 401 상태 에러
+    if credentials is None or credentials.credentials not in tokens:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+
+    # 있다면? 누구 이메일인지 반환
+    return {"email": tokens[credentials.credentials]}
+
 @app.get("/player")
-def get_currency():
-    return player
+def get_player(user=Depends(get_current_user)):
+    return players.get(user["email"], {})
 
 @app.post("/player")
-def save_currency(currency_data: dict):
-    player.clear()
-    player.update(currency_data)
-    return player
+def save_currency(player_data: dict, user=Depends(get_current_user)):
+    players[user["email"]] = player_data
+    return player_data
+
+# @app.get("/player")
+# def get_currency():
+#     raise HTTPException(status_code=400, detail="알수없는에러")
+#     return player[email]
+#
+
 
 # @app.get("/")
 # def root():
@@ -69,7 +96,11 @@ def login(body: AcocountRequest):
     if accounts.get(body.email) != body.password:
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 올바르지 않습니다.")
 
-    return {"email": body.email}
+    # 시크릿 모듈을 이용해서 어려운 16글자 토큰을 만든다.
+    token = secrets.token_hex(16)
+    tokens[token] = body.email # 누구의 것인지 저장
+
+    return {"email": body.email, "access_token": token}
 
 @app.get("/tables/attendance_reward")
 def attendance_reward():
