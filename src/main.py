@@ -153,16 +153,16 @@ def login(body: AcocountRequest):
 
 @app.get("/tables/attendance_reward")
 def attendance_reward():
-    rewards = []
-    with open("tables/AttendanceRewardTable.csv") as file:
-        for row in csv.DictReader(file):
-            rewards.append({
-                "day": int(row["day"]),
-                "type": row["type"],
-                "amount": int(row["amount"]),
-            })
+    client = make_supabase_client()
 
-    return {"rewards": rewards}
+    result = (
+        client.table("attendance_rewards")
+        .select('day,type,amount')
+        .order('day')
+        .execute()
+    )
+
+    return {"rewards": result.data}
 
 # @app.get("/calculate/add")
 # def add(number1: int, number2: int, number3: int = 0):
