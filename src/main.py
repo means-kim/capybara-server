@@ -164,6 +164,19 @@ def attendance_reward():
 
     return {"rewards": result.data}
 
+@app.get('/tables/upgrade_spec')
+def upgrade_spec():
+    client = make_supabase_client()
+
+    result = (
+        client.table("upgrade_specs")
+        .select('type,display_name,description_format,cost_currency_type,base_cost,cost_growth_rate,effect_per_level,max_level')
+        .order('type')
+        .execute()
+    )
+
+    return {"upgrade_specs": result.data}
+
 # @app.get("/calculate/add")
 # def add(number1: int, number2: int, number3: int = 0):
 #     return {"result": number1 + number2 + number3 }
