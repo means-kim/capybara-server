@@ -2,13 +2,12 @@
 import csv
 import os
 import secrets
+from datetime import datetime, timedelta, timezone
 
-import app
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from starlette.responses import FileResponse
 from supabase_auth.errors import AuthApiError
 
 tokens = {}
@@ -56,6 +55,10 @@ def get_current_user(credentials=Depends(bearer_scheme)):
 
     # 있다면? 누구 이메일인지 반환
     return {"user_id": result.user.id}
+
+@app.get("/")
+def root():
+    return "카피바라 서버 출동 준비 완료!"
 
 @app.get("/player")
 def get_player(user=Depends(get_current_user)):
@@ -162,6 +165,8 @@ def attendance_reward():
         .execute()
     )
 
+    # result = client.sql("SELECT day, type, amount FROM attendance_rewards ORDER BY day ASC")
+
     return {"rewards": result.data}
 
 @app.get('/tables/upgrade_spec')
@@ -170,12 +175,20 @@ def upgrade_spec():
 
     result = (
         client.table("upgrade_specs")
-        .select('type,display_name,description_format,cost_currency_type,base_cost,cost_growth_rate,effect_per_level,max_level')
-        .order('type')
+        .select('number,type,display_name,description_format,cost_currency_type,base_cost,cost_growth_rate,effect_per_level,max_level')
+        .order('number')
         .execute()
     )
 
     return {"upgrade_specs": result.data}
+
+# 세계 표준 시로부터 시차 9시간 적용
+KST = timezone(timedelta(hours=9))
+@app.get('/time')
+def server_time():
+    # 서버 컴퓨터의 기기 시간
+    now = datetime.now(KST)
+    return {"now": now}
 
 # @app.get("/calculate/add")
 # def add(number1: int, number2: int, number3: int = 0):
